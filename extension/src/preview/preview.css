@@ -253,14 +253,6 @@ button.primary {
   color: var(--muted);
   font-size: 11px;
 }
-.toolbar-section-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 0 4px;
-}
 
 .zoombar {
   gap: 6px;
