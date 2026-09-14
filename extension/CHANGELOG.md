@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-09-14
+
+### Fixed
+- Full-page captures of growing pages now preserve completed slice positions and append new captures, preventing skipped strips when content loads at the bottom.
+- Wait for bottom-of-page loading and layout changes, re-read scroll coordinates immediately before capture, and repair unexpected forward jumps with bounded retries.
+- Limit output height to captured rows; slice and growth limits no longer leave a blank tail. Reject unexpected gaps during stitching instead of exporting unpainted strips.
+
+### Added
+- **Annotate → Date & time**: choose a small top or bottom band with the saved capture date/time and local timezone. The band adds space outside the screenshot, can be moved or removed without stacking, and is included in PNG, JPEG, PDF, and clipboard exports.
+- Capture start time is retained through background compositing, so the timestamp represents when the screenshot was taken.
+
+## [2.3.0] - 2026-09-14
+
+### Added
+- Full-page capture of primary embedded pages, including Stripo's about:blank email previews, using frame-aware scroll-and-stitch and cropping to the embedded content.
+- On-demand optional site access for inaccessible iframes, with an explanation, a visible-area fallback, and a Settings control to revoke access. Required install-time permissions are unchanged; no debugger permission is used.
+- A local welcome page opened on first installation, with pinning instructions and emphasis on privacy, fully open-source code, and included annotation tools. Available again from Settings.
+
+### Fixed
+- Visible-area capture preserves the current scroll position instead of scrolling to the top.
+- Capture ports are bound to the target tab and frame; embedded content is restored after capture or cancellation.
+
 ## [2.2.7] - 2026-09-14
 
 ### Removed

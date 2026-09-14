@@ -17,6 +17,7 @@ import { loadSettings } from '@/platform/settings-store';
 import { downloadBlob } from '@/platform/downloads';
 import { compositeCapture } from '@/capture/compositor';
 import { encodeImage, extForFormat } from '@/export/image';
+import { discoverFrame, releaseFrameProbe, type FrameTarget } from './frames';
 import { CaptureSession } from './session';
 import { documentToken, isCapturableUrl } from './tab-validation';
 import { CAPTURE_PORT } from '@/shared/constants';
@@ -141,6 +142,7 @@ function onProgress(p: CaptureProgress): void {
 function toComposite(run: RunResult, settings: Settings): CompositeParams {
   return {
     captureId: run.captureId,
+    capturedAt: run.capturedAt,
     mode: run.mode,
     url: run.url,
     title: run.title,
@@ -268,7 +270,18 @@ async function clearStaleState(): Promise<void> {
   }
 }
 
-async function startCapture(
+let startingCapture = false;
+async function startCapture(tabIdArg?: number, mode: CaptureMode = 'full'): Promise<void> {
+  if (startingCapture) {
+    activeSession?.cancel(new CaptureError('CANCELLED'));
+    return;
+  }
+  startingCapture = true;
+  try { await performCapture(tabIdArg, mode); }
+  finally { startingCapture = false; }
+}
+
+async function performCapture(
   tabIdArg?: number,
   mode: CaptureMode = 'full',
 ): Promise<void> {
@@ -297,6 +310,25 @@ async function startCapture(
 
   console.log(LOG, 'startCapture: mode =', mode, '| tabId =', tab.id, '| url =', (tab.url ?? '').slice(0, 80));
 
+  let frame: FrameTarget | undefined;
+  if (mode === 'full') {
+    try {
+      const discovery = await discoverFrame(tab.id);
+      frame = discovery.target;
+      if (discovery.origins) {
+        await releaseFrameProbe(tab.id, frame);
+        const id = crypto.randomUUID();
+        await storageSet(`iframeRequest:${id}`, { tabId: tab.id, windowId: tab.windowId, url: tab.url, origins: discovery.origins });
+        await ext.windows.create({ url: runtimeUrl(`permissions/permissions.html?id=${id}`), type: 'popup', width: 480, height: 540 });
+        return;
+      }
+    } catch (e) {
+      console.error(LOG, 'frame detection failed', e);
+      setActionError('INTERNAL');
+      clearBadgeSoon();
+      return;
+    }
+  }
   const settings = await loadSettings();
 
   await clearStaleState();
@@ -310,6 +342,7 @@ async function startCapture(
     mode,
     settings,
     onProgress,
+    frame,
   });
   activeSession = session;
   activeTabId = tab.id;
@@ -348,6 +381,29 @@ async function retake(captureId: CaptureId): Promise<void> {
   await startCapture(target.tabId, 'full');
 }
 
+async function resumeFrameCapture(id: string, captureFull: boolean): Promise<void> {
+  const key = `iframeRequest:${id}`;
+  const pending = await storageGet<StoredTarget & { origins: string[] }>(key);
+  await storageRemove(key);
+  if (!pending) return;
+  const tab = await getTab(pending.tabId);
+  if (!tab || tab.url !== pending.url) return;
+  // The dialog cannot manufacture access. Verify Chrome actually granted it.
+  const granted = captureFull && await ext.permissions.contains({ origins: pending.origins });
+  await focusTab(pending.tabId, pending.windowId);
+  if (granted) {
+    // Avoid an endless permission loop for a sandboxed/restricted frame that
+    // Chrome still cannot inject into after permission was accepted.
+    const discovery = await discoverFrame(pending.tabId);
+    await releaseFrameProbe(pending.tabId, discovery.target);
+    if (discovery.origins) {
+      await openPreviewError('FRAME_ACCESS_DENIED', pending.tabId);
+      return;
+    }
+  }
+  await startCapture(pending.tabId, granted ? 'full' : 'viewport');
+}
+
 /* ------------------------------- event wiring ------------------------------ */
 
 ext.action.onClicked.addListener((tab) => {
@@ -376,6 +432,13 @@ ext.runtime.onConnect.addListener((port) => {
 
 ext.runtime.onMessage.addListener((message: RuntimeMessage) => {
   switch (message?.type) {
+    case 'FRAME_PERMISSION_RESULT':
+      void resumeFrameCapture(message.requestId, message.captureFull).catch(e => {
+        console.error(LOG, 'could not resume embedded capture', e);
+        setActionError('INTERNAL');
+        clearBadgeSoon();
+      });
+      return false;
     case 'CAPTURE_START':
       void startCapture(message.tabId, message.mode ?? 'full');
       return false;
@@ -440,4 +503,7 @@ async function recover(): Promise<void> {
 }
 
 (ext.runtime.onStartup as chrome.events.Event<() => void> | undefined)?.addListener(() => void recover());
-ext.runtime.onInstalled.addListener(() => void recover());
+ext.runtime.onInstalled.addListener((details) => {
+  void recover();
+  if (details.reason === 'install') void createTab(runtimeUrl('welcome/welcome.html'));
+});

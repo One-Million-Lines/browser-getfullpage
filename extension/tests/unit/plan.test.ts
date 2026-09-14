@@ -68,6 +68,7 @@ describe('planCapture', () => {
     expect(plan.slices.length).toBe(5);
     expect(plan.truncated).toBe(true);
     expect(plan.truncationReason).toMatch(/slice/);
+    expect(plan.totalHeightCss).toBe(plan.slices.at(-1)!.scrollY + 800);
   });
 
   it('captures a single screen in viewport mode', () => {
@@ -99,5 +100,34 @@ describe('maybeExtendPlan', () => {
   it('never extends a truncated plan', () => {
     const base = planCapture(measurement(100000, 800), opts);
     expect(maybeExtendPlan(base, 150000, opts)).toBe(base);
+  });
+});
+
+
+describe('continuous lazy-loading coverage', () => {
+  it('keeps the old bottom slice and appends from its actual position', () => {
+    const base = planCapture(measurement(2000, 800), opts);
+    const extended = maybeExtendPlan(base, 3000, opts);
+    expect(extended.slices.slice(0, base.slices.length)).toEqual(base.slices);
+    expect(extended.slices.map(s => s.scrollY)).toEqual([0, 798, 1200, 1998, 2200]);
+  });
+  it('maintains continuous coverage through repeated non-aligned growth', () => {
+    let plan = planCapture(measurement(2000, 800), opts);
+    for (const height of [3000, 3333, 5401, 6100]) {
+      const previous = [...plan.slices];
+      plan = maybeExtendPlan(plan, height, opts);
+      expect(plan.slices.slice(0, previous.length)).toEqual(previous);
+      for (let i = 1; i < plan.slices.length; i++) {
+        expect(plan.slices[i].scrollY).toBeLessThanOrEqual(plan.slices[i-1].scrollY + 800);
+      }
+      expect(plan.slices.at(-1)!.scrollY + 800).toBe(height);
+    }
+  });
+  it('does not create an uncaptured tail when growth reaches the slice cap', () => {
+    const limited = { ...opts, maxSlices: 4 };
+    const plan = maybeExtendPlan(planCapture(measurement(2000, 800), limited), 5000, limited);
+    expect(plan.slices).toHaveLength(4);
+    expect(plan.totalHeightCss).toBe(2798);
+    expect(plan.truncated).toBe(true);
   });
 });

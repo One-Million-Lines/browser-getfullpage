@@ -1,3 +1,4 @@
+import { ext } from '@/platform/browser';
 import { loadSettings, resetSettings, saveSettings } from '@/platform/settings-store';
 import { requestDownloadsPermission } from '@/platform/downloads';
 import { RELEASE_VERSION } from '@/config/product';
@@ -253,6 +254,19 @@ async function init(): Promise<void> {
   settings = await loadSettings();
   render();
   wire();
+
+  const revoke = document.getElementById('revokeFrameAccess') as HTMLButtonElement;
+  revoke.addEventListener('click', async () => {
+    revoke.disabled = true;
+    const status = document.getElementById('frameAccessStatus')!;
+    try {
+      const granted = await ext.permissions.getAll();
+      if (granted.origins?.length) await ext.permissions.remove({ origins: granted.origins });
+      status.textContent = 'Optional site access removed. GetFullPage will ask again when needed.';
+    } catch {
+      status.textContent = 'Could not remove site access. Please try again or use Chrome’s extension settings.';
+    } finally { revoke.disabled = false; }
+  });
 
   // Display the extension version in the Settings footer.
   const versionLabel = document.getElementById('versionLabel');

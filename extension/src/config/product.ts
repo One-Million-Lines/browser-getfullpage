@@ -1,6 +1,6 @@
 /** Product identity and release metadata. Manifests are generated, not hand-edited. */
 
-export const RELEASE_VERSION = '2.2.7';
+export const RELEASE_VERSION = '2.4.0';
 
 /** Baseline that reliably supports MV3 service workers + offscreen documents. */
 export const MINIMUM_CHROME_VERSION = '116';
@@ -16,7 +16,7 @@ export const PRODUCT = {
   /** Chrome caps the manifest description at 132 chars. */
   description:
     'Capture an entire webpage as one image or PDF. One click, one complete page, nothing uploaded. 100% local, no account.',
-  homepage: 'https://onemillionlines.com',
+  homepage: 'https://getfullpage.net',
 } as const;
 
 /** In-product review prompt configuration (spec: local usage-gated star rating). */

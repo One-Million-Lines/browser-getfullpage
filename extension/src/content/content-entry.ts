@@ -17,6 +17,7 @@ import { freezePage, unfreezePage } from './freeze';
 import { destroyOverlay, hideOverlay, setProgress, showOverlay, unhideOverlay } from './overlay';
 
 interface PrepareArgs {
+  mode?: string;
   freezeAnimations: boolean;
   fixedHandling: FixedHandling;
   settleDelay: SettleDelaySetting;
@@ -30,6 +31,7 @@ interface Ctx {
   settleMs: number;
   fixedHandling: FixedHandling;
   active: boolean;
+  waitForGrowth: boolean;
 }
 
 type WindowWithGuard = Window & { __getfullpageTeardown?: () => void };
@@ -89,7 +91,9 @@ function nextPaint(): Promise<void> {
     freezePage(args.freezeAnimations);
     showOverlay(t('preparingCapture', undefined, 'Preparing capture…'), () => send({ event: 'cancel' }));
 
-    const root = detectScrollRoot();
+    const root: ScrollRoot = args.mode === 'viewport'
+      ? { kind: 'window', el: (document.scrollingElement as HTMLElement) || document.documentElement }
+      : detectScrollRoot();
     const start = getScrollPos(root);
     const candidates = args.fixedHandling === 'keep-all' ? [] : collectFixedCandidates();
     const m = measure(root);
@@ -102,6 +106,7 @@ function nextPaint(): Promise<void> {
       settleMs: resolveSettle(args.settleDelay),
       fixedHandling: args.fixedHandling,
       active: true,
+      waitForGrowth: args.mode !== 'viewport',
     };
 
     return {
@@ -118,31 +123,27 @@ function nextPaint(): Promise<void> {
     };
   }
 
-  async function scrollTo(args: ScrollToArgs): Promise<ScrollToResult> {
+  function snapshot(): ScrollToResult {
     if (!ctx) throw new Error('not prepared');
-    const pos = await scrollToStable(ctx.root, args.scrollY, ctx.settleMs);
+    const pos = getScrollPos(ctx.root);
     const m = measure(ctx.root);
-    return {
-      actualScrollX: pos.x,
-      actualScrollY: pos.y,
-      viewportWidth: m.viewportWidth,
-      viewportHeight: m.viewportHeight,
-      devicePixelRatio: m.devicePixelRatio,
-      docHeight: m.docHeight,
-      docWidth: m.docWidth,
-    };
+    return { actualScrollX: pos.x, actualScrollY: pos.y, ...m };
   }
 
-  function beforeShot(args: BeforeShotArgs): Promise<void> {
-    if (!ctx) return Promise.resolve();
+  async function scrollTo(args: ScrollToArgs): Promise<ScrollToResult> {
+    if (!ctx) throw new Error('not prepared');
+    await scrollToStable(ctx.root, args.scrollY, ctx.settleMs, args.scrollX, ctx.waitForGrowth);
+    return snapshot();
+  }
+
+  async function beforeShot(args: BeforeShotArgs): Promise<ScrollToResult> {
+    if (!ctx) throw new Error('not prepared');
     if (!args.isFirst && ctx.fixedHandling === 'hide-repeated') {
       hideRepeatedFixed(ctx.candidates, window.innerWidth, window.innerHeight);
     }
     hideOverlay();
-    // Wait for the browser to actually paint the hidden overlay (and any fixed
-    // element changes) before the screenshot is taken, so neither appears in the
-    // captured image.
-    return nextPaint();
+    await nextPaint();
+    return snapshot();
   }
 
   function afterShot(): void {
@@ -158,8 +159,7 @@ function nextPaint(): Promise<void> {
       case 'scrollTo':
         return scrollTo(req.args as ScrollToArgs);
       case 'beforeShot':
-        await beforeShot(req.args as BeforeShotArgs);
-        return {};
+        return beforeShot(req.args as BeforeShotArgs);
       case 'afterShot':
         afterShot();
         return {};

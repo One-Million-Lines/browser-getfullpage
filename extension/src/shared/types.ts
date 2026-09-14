@@ -72,6 +72,8 @@ export interface CapturedSlice {
   /** Actual captured bitmap size in physical pixels. */
   bitmapWidth: number;
   bitmapHeight: number;
+  /** Physical source rectangle when capturing an embedded frame. */
+  sourceRect?: { x: number; y: number; width: number; height: number };
   /** Device pixel ratio the bitmap was captured at. */
   scale: number;
 }
@@ -156,6 +158,8 @@ export interface Settings {
 
 /** Inputs the compositor needs to stitch slices into a master image. */
 export interface CompositeParams {
+  /** Capture start time, preserved through delayed/background compositing. */
+  capturedAt?: string;
   captureId: CaptureId;
   mode: CaptureMode;
   url: string;

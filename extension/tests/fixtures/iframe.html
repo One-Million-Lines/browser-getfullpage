@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Primary iframe capture fixture</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222}iframe{position:absolute;left:120px;top:80px;width:900px;height:600px;border:4px solid #444}</style>
+<iframe id="main" title="Scrollable embedded page"></iframe><iframe src="about:blank" style="display:none" title="Hidden frame"></iframe>
+<div id="hostOverlay" style="position:fixed;top:85px;left:125px;background:red;width:120px;height:50px;z-index:99">Host overlay</div>
+<script>
+const params = new URLSearchParams(location.search);
+const f = document.getElementById('main');
+const content = '<style>html,body{margin:0}body{height:2491px;background:linear-gradient(to bottom,#00a03c 0px,#00a03c 250px,white 250px,white 2200px,#143cdc 2200px)}p{margin:0;padding:35px;font:30px sans-serif}</style><p>Embedded content</p>';
+if(params.has('cross')) f.src = 'http://localhost:' + location.port + '/iframe-content.html';
+else if(params.has('nested')) f.srcdoc = '<style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%}</style><iframe src="/iframe-content.html"></iframe>';
+else if(params.has('srcdoc')) f.srcdoc = content;
+else { f.contentDocument.open(); f.contentDocument.write(content); f.contentDocument.close(); }
+</script>

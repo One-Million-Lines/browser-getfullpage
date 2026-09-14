@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Delayed growing page</title><link rel="icon" href="data:,"><style>html,body{margin:0;overflow-anchor:none}canvas{display:block}</style><canvas id="content"></canvas>
+<script>
+let height=2000, batch=0, pending=false;
+const forever=new URLSearchParams(location.search).has('forever');
+const content=document.getElementById('content');
+function paint(){
+  content.width=innerWidth;content.height=height;
+  const ctx=content.getContext('2d');
+  for(let y=0;y<height;y++){ctx.fillStyle=`rgb(24,${64+y%127},96)`;ctx.fillRect(0,y,content.width,1);}
+  ctx.font='32px sans-serif';ctx.fillStyle='white';
+  for(let y=80;y<height;y+=250)ctx.fillText(`Loaded row ${y}`,120,y);
+}
+paint();
+addEventListener('scroll',()=>{
+  if(!pending&&(forever||batch<3)&&scrollY+innerHeight>=height-5){
+    pending=true;
+    setTimeout(()=>{height += [1000,333,1700][batch%3];batch++;paint();pending=false;},650);
+  }
+});
+</script>

@@ -1,8 +1,9 @@
 import {
   SCROLL_STABILISE_TIMEOUT_MS,
+  INFINITE_SCROLL_SETTLE_MS,
   STABILISE_POLL_MS,
 } from '@/shared/constants';
-import { getScrollPos, setScrollPos, type ScrollRoot } from './measure';
+import { getScrollPos, setScrollPos, measure, type ScrollRoot } from './measure';
 
 const raf = () =>
   new Promise<void>((resolve) => {
@@ -21,24 +22,28 @@ export async function scrollToStable(
   root: ScrollRoot,
   targetY: number,
   settleMs: number,
+  targetX = 0,
+  waitForGrowth = true,
 ): Promise<{ x: number; y: number }> {
-  setScrollPos(root, 0, targetY);
+  const before = measure(root);
+  setScrollPos(root, targetX, targetY);
   await raf();
   await raf();
 
-  let last = getScrollPos(root).y;
+  const initial = measure(root);
+  const nearBottom = targetY + before.viewportHeight >= before.docHeight - 4 || getScrollPos(root).y + initial.viewportHeight >= initial.docHeight - 4;
+  const minimumWait = waitForGrowth && nearBottom ? Math.max(settleMs, INFINITE_SCROLL_SETTLE_MS) : settleMs;
   const start = Date.now();
-  // Poll for stability: two identical reads in a row means settled.
+  let last = { y: getScrollPos(root).y, height: initial.docHeight };
+  let stableSince = start;
   for (;;) {
     await delay(STABILISE_POLL_MS);
-    const now = getScrollPos(root).y;
-    if (Math.abs(now - last) < 1) break;
+    const now = { y: getScrollPos(root).y, height: measure(root).docHeight };
+    if (Math.abs(now.y - last.y) >= 1 || now.height !== last.height) stableSince = Date.now();
     last = now;
-    if (Date.now() - start > SCROLL_STABILISE_TIMEOUT_MS) break;
+    const elapsed = Date.now() - start;
+    if (elapsed >= minimumWait && Date.now() - stableSince >= 120) break;
+    if (elapsed >= minimumWait + SCROLL_STABILISE_TIMEOUT_MS) break;
   }
-
-  // Allow lazy-loaded/rendered content to settle before the screenshot.
-  if (settleMs > 0) await delay(settleMs);
-
   return getScrollPos(root);
 }

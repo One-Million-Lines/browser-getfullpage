@@ -3,6 +3,7 @@
 import { t } from './i18n';
 
 export type CaptureErrorCode =
+  | 'FRAME_ACCESS_DENIED'
   | 'RESTRICTED_URL'
   | 'FILE_ACCESS_DENIED'
   | 'TAB_CHANGED'
@@ -21,6 +22,10 @@ export type CaptureErrorCode =
   | 'INTERNAL';
 
 const FRIENDLY: Record<CaptureErrorCode, { key: string; fallback: string }> = {
+  FRAME_ACCESS_DENIED: {
+    key: 'errorFrameAccessDenied',
+    fallback: 'Chrome still cannot access this embedded page. Try opening it in its own tab, or choose Visible area from GetFullPage.',
+  },
   RESTRICTED_URL: {
     key: 'errorRestrictedUrl',
     fallback: 'This page can’t be captured. Browser system pages, extension pages, and stores are protected.',

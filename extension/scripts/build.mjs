@@ -58,6 +58,7 @@ function entryPoints(dist) {
     { in: resolve(SRC, 'offscreen/offscreen-entry.ts'), out: resolve(dist, 'offscreen.js') },
     { in: resolve(SRC, 'preview/preview-entry.ts'), out: resolve(dist, 'preview/preview.js') },
     { in: resolve(SRC, 'options/options-entry.ts'), out: resolve(dist, 'options/options.js') },
+    { in: resolve(SRC, 'permissions/permissions-entry.ts'), out: resolve(dist, 'permissions/permissions.js') },
     { in: resolve(SRC, 'popup/popup-entry.ts'), out: resolve(dist, 'popup/popup.js') },
   ];
 }
@@ -151,6 +152,10 @@ async function main() {
   copyFile(resolve(SRC, 'popup/popup.html'), resolve(dist, 'popup/popup.html'));
   copyFile(resolve(SRC, 'popup/popup.css'), resolve(dist, 'popup/popup.css'));
 
+  for (const page of ['permissions', 'welcome']) {
+    for (const ext of ['html', 'css']) copyFile(resolve(SRC, `${page}/${page}.${ext}`), resolve(dist, `${page}/${page}.${ext}`));
+  }
+
   // Manifest (generated from typed config, never hand-edited).
   const manifest = config.buildManifest(target);
   writeFileSync(resolve(dist, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -167,6 +172,7 @@ async function main() {
   console.log(`    required permissions: ${report.permissions.join(', ')}`);
   console.log(`    optional permissions: ${report.optionalPermissions.join(', ') || '(none)'}`);
   console.log(`    host permissions:     ${report.hostPermissions.join(', ') || '(none)'}`);
+  console.log(`    optional host access: ${report.optionalHostPermissions.join(', ') || '(none)'}`);
 
   if (has('zip')) zipDir(dist, `getfullpage-${target}-${config.RELEASE_VERSION}`);
 

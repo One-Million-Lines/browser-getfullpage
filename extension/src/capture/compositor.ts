@@ -1,6 +1,6 @@
 import { canvasToBlob, createCanvas, decodeBitmap } from './canvas';
 import { decideSize } from './limits';
-import { fullPhysicalSize, pxPerCss, toMasterY } from './geometry';
+import { continuousHeight, fullPhysicalSize, pxPerCss, toMasterY } from './geometry';
 import { getSlices, putResult } from '@/platform/idb';
 import { CaptureError } from '@/shared/errors';
 import type { CaptureResult, CompositeParams } from '@/shared/types';
@@ -24,7 +24,11 @@ export async function compositeCapture(params: CompositeParams): Promise<Capture
   // measured dimensions rather than assumptions (spec §5.3).
   const first = slices[0];
   const pxPerCssY = pxPerCss(first.bitmapHeight, params.viewportHeightCss);
-  const full = fullPhysicalSize(first.bitmapWidth, params.totalHeightCss, pxPerCssY);
+  let coveredHeight: number;
+  try { coveredHeight = continuousHeight(slices.map(slice => slice.scrollY), params.viewportHeightCss); }
+  catch { throw new CaptureError('STITCH_FAILED', 'The page moved and left a gap between screenshots. Please retry.'); }
+  const totalHeight = Math.min(params.totalHeightCss, coveredHeight);
+  const full = fullPhysicalSize(first.bitmapWidth, totalHeight, pxPerCssY);
   const fullWidthPx = full.widthPx;
   const fullHeightPx = full.heightPx;
 
@@ -58,11 +62,12 @@ export async function compositeCapture(params: CompositeParams): Promise<Capture
       continue;
     }
     // Rows available from this slice, clamped to what remains in the master.
-    const availPhysical = Math.min(bitmap.height, masterH / scale - slice.scrollY * pxPerCssY);
+    const source = slice.sourceRect ?? { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
+    const availPhysical = Math.min(source.height, masterH / scale - slice.scrollY * pxPerCssY);
     const srcH = Math.max(0, Math.floor(availPhysical));
     const destH = Math.min(masterH - destY, Math.round(srcH * scale));
     if (srcH > 0 && destH > 0) {
-      ctx.drawImage(bitmap, 0, 0, bitmap.width, srcH, 0, destY, masterW, destH);
+      ctx.drawImage(bitmap, source.x, source.y, source.width, srcH, 0, destY, masterW, destH);
     }
     // Release the source bitmap immediately (spec §5.6 memory safety).
     bitmap.close?.();
@@ -86,7 +91,7 @@ export async function compositeCapture(params: CompositeParams): Promise<Capture
     format: 'png',
     url: params.url,
     title: params.title,
-    capturedAt: new Date().toISOString(),
+    capturedAt: params.capturedAt ?? new Date().toISOString(),
     truncated: params.truncated,
     truncationReason: params.truncationReason ?? decision.note,
     estimatedBytes: blob.size,

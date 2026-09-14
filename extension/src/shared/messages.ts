@@ -24,6 +24,7 @@ export type ContentCommand =
   | 'cleanup';
 
 export interface ScrollToArgs {
+  scrollX?: number;
   scrollY: number;
 }
 export interface ScrollToResult {
@@ -155,6 +156,7 @@ export interface MeasuredMessage {
 }
 
 export type RuntimeMessage =
+  | { type: 'FRAME_PERMISSION_RESULT'; requestId: string; captureFull: boolean }
   | StitchStartMessage
   | StitchCompleteMessage
   | StitchFailedMessage

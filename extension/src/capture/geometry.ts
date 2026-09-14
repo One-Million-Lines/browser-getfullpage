@@ -21,3 +21,14 @@ export function fullPhysicalSize(
     heightPx: Math.round(totalHeightCss * pxPerCssY),
   };
 }
+
+/** Continuous CSS rows actually covered by ordered screenshots. Never treat
+ * unpainted canvas rows as captured content. */
+export function continuousHeight(scrollPositions: number[], viewportHeight: number): number {
+  let covered = 0;
+  for (const y of scrollPositions) {
+    if (!Number.isFinite(y) || y < 0 || y > covered + .5) throw new Error('A capture slice left an uncovered gap.');
+    covered = Math.max(covered, y + viewportHeight);
+  }
+  return covered;
+}

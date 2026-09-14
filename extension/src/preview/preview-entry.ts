@@ -6,6 +6,7 @@ import { clipboardImageSupported, copyImageToClipboard } from '@/platform/clipbo
 import { compositeCapture } from '@/capture/compositor';
 import { encodeImage, extForFormat } from '@/export/image';
 import { buildPdfFromMaster } from '@/export/pdf';
+import { addTimestampBand, formatCaptureTime, timestampBandMetrics, type TimestampPosition } from './timestamp-band';
 import { cropImage, rotateImage, type CropRect } from './edit-image';
 import { DrawManager, applyBlurRegions, type DrawState, type DrawTool } from './draw-tools';
 import { CaptureError, toCaptureError } from '@/shared/errors';
@@ -38,6 +39,9 @@ const el = {
   metaWarn: $('metaWarn'),
   cropLayer: $('cropLayer'),
   cropBox: $<HTMLDivElement>('cropBox'),
+  timestampPosition: $<HTMLSelectElement>('timestampPosition'),
+  timestampTop: $('timestampTop'),
+  timestampBottom: $('timestampBottom'),
   annotateGroup: $('annotateGroup'),
   annotateColor: $<HTMLInputElement>('annotateColor'),
   annotateStroke: $<HTMLSelectElement>('annotateStroke'),
@@ -67,6 +71,7 @@ interface PreviewState {
   zoom: number;
   settings: Settings;
   objectUrl: string;
+  timestampPosition: TimestampPosition;
 }
 
 let state: PreviewState | null = null;
@@ -97,7 +102,7 @@ function filenameFor(ext: string): string {
       host: hostFromUrl(state.meta.url),
       date: new Date(state.meta.capturedAt),
       width: state.width,
-      height: state.height,
+      height: outputHeight(),
     },
     ext,
   );
@@ -155,12 +160,32 @@ function setZoom(z: number): void {
   applyZoom();
 }
 
+function outputHeight(): number {
+  if (!state) return 0;
+  return state.height + (state.timestampPosition === 'none' ? 0 : timestampBandMetrics(state.width).height);
+}
+
+function renderTimestamp(): void {
+  if (!state) return;
+  const metrics = timestampBandMetrics(state.width);
+  const text = formatCaptureTime(state.meta.capturedAt);
+  for (const [band, position] of [[el.timestampTop, 'top'], [el.timestampBottom, 'bottom']] as const) {
+    band.hidden = state.timestampPosition !== position;
+    band.textContent = text;
+    band.style.width = `${Math.round(state.width * state.zoom)}px`;
+    band.style.height = `${metrics.height * state.zoom}px`;
+    band.style.fontSize = `${metrics.fontSize * state.zoom}px`;
+    band.style.paddingInline = `${metrics.padding * state.zoom}px`;
+  }
+}
+
 function applyZoom(): void {
   if (!state) return;
   const displayW = Math.max(1, Math.round(state.width * state.zoom));
   el.image.style.width = `${displayW}px`;
   el.image.style.height = 'auto';
   el.canvasWrap.style.width = `${displayW}px`;
+  renderTimestamp();
   el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
 }
 
@@ -173,7 +198,7 @@ function fitPage(): void {
   if (!state) return;
   const availW = el.stage.clientWidth - 48;
   const availH = el.stage.clientHeight - 48;
-  setZoom(Math.min(availW / state.width, availH / state.height));
+  setZoom(Math.min(availW / state.width, availH / outputHeight()));
 }
 function zoomStep(factor: number): void {
   if (!state) return;
@@ -190,8 +215,8 @@ function renderMeta(): void {
   el.metaName.textContent = filenameFor(ext0);
   el.metaDims.textContent = t(
     'metaDimensions',
-    [String(state.width), String(state.height)],
-    `${state.width} × ${state.height} px`,
+    [String(state.width), String(outputHeight())],
+    `${state.width} × ${outputHeight()} px`,
   );
   el.metaSize.textContent = t('metaApproxSize', size, `~${size}`);
   el.metaUrl.textContent = state.meta.url;
@@ -210,10 +235,15 @@ function renderMeta(): void {
 /** Returns a blob with annotations (including blur) composited in, without modifying state. */
 async function blobWithAnnotations(): Promise<Blob> {
   if (!state) return new Blob();
-  if (!drawManager || !drawManager.hasAnnotations()) return state.current;
-  const withBlur = await applyBlurRegions(state.current, drawManager.getShapes(), state.width, state.height);
-  const result = await drawManager.flatten(withBlur);
-  return result.blob;
+  let blob = state.current;
+  if (drawManager?.hasAnnotations()) {
+    const withBlur = await applyBlurRegions(blob, drawManager.getShapes(), state.width, state.height);
+    blob = (await drawManager.flatten(withBlur)).blob;
+  }
+  if (state.timestampPosition !== 'none') {
+    blob = (await addTimestampBand(blob, formatCaptureTime(state.meta.capturedAt), state.timestampPosition)).blob;
+  }
+  return blob;
 }
 
 async function exportImage(format: ImageFormat): Promise<void> {
@@ -236,7 +266,7 @@ async function exportPdf(): Promise<void> {
   showOverlay(t('buildingPdf', undefined, 'Building PDF…'));
   try {
     const base = await blobWithAnnotations();
-    const meta = { ...state.meta, widthPx: state.width, heightPx: state.height };
+    const meta = { ...state.meta, widthPx: state.width, heightPx: outputHeight() };
     const blob = await buildPdfFromMaster(base, meta, {
       pdf: state.settings.pdf,
       jpegQuality: 0.85,
@@ -424,6 +454,8 @@ function resetEdits(): void {
   setCropActive(false);
   destroyDrawManager();
   state.dirty = false;
+  state.timestampPosition = 'none';
+  el.timestampPosition.value = 'none';
   setImage(state.original, state.meta.widthPx, state.meta.heightPx);
   $<HTMLButtonElement>('btnReset').hidden = true;
 }
@@ -483,7 +515,8 @@ function toggleAnnotate(): void {
 async function applyAnnotations(): Promise<void> {
   if (!state || !drawManager) return;
   if (!drawManager.hasAnnotations()) {
-    toast(t('noAnnotationsToast', undefined, 'Draw some annotations first.'));
+    toast(state.timestampPosition !== 'none' ? 'The date and time band is included automatically when you save.'
+      : t('noAnnotationsToast', undefined, 'Draw some annotations first.'));
     return;
   }
   showOverlay(t('applyingAnnotations', undefined, 'Applying annotations…'));
@@ -513,6 +546,14 @@ function wireToolbar(): void {
   $<HTMLButtonElement>('btnRotate').onclick = () => void rotate();
   $<HTMLButtonElement>('btnReset').onclick = () => resetEdits();
   el.btnAnnotate.onclick = () => toggleAnnotate();
+  el.timestampPosition.onchange = () => {
+    if (!state) return;
+    state.timestampPosition = el.timestampPosition.value as TimestampPosition;
+    state.dirty = true;
+    $<HTMLButtonElement>('btnReset').hidden = false;
+    renderTimestamp();
+    renderMeta();
+  };
   $<HTMLButtonElement>('btnRetake').onclick = () => {
     if (state) {
       ext.runtime.sendMessage({ type: 'RETAKE', captureId: state.captureId }).catch(() => undefined);
@@ -611,7 +652,13 @@ function wireToolbar(): void {
   el.annotateFontSize.onchange = () => drawManager?.setFontSize(Number(el.annotateFontSize.value));
   el.btnAnnotateUndo.onclick = () => drawManager?.undo();
   el.btnAnnotateRedo.onclick = () => drawManager?.redo();
-  el.btnAnnotateClear.onclick = () => drawManager?.clearAll();
+  el.btnAnnotateClear.onclick = () => {
+    drawManager?.clearAll();
+    if (state) state.timestampPosition = 'none';
+    el.timestampPosition.value = 'none';
+    renderTimestamp();
+    renderMeta();
+  };
   el.btnAnnotateApply.onclick = () => void applyAnnotations();
   el.btnAnnotateClose.onclick = () => toggleAnnotate();
 
@@ -698,6 +745,7 @@ async function loadCapture(captureId: string): Promise<void> {
     zoom: 1,
     settings,
     objectUrl: '',
+    timestampPosition: 'none',
   };
 
   setImage(result.blob, result.meta.widthPx, result.meta.heightPx);

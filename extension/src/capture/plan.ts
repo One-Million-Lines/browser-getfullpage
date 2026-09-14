@@ -50,6 +50,7 @@ export function planCapture(m: PageMeasurement, opts: PlanOptions): CapturePlan 
     if (slices.length >= opts.maxSlices) {
       truncated = true;
       truncationReason = `Reached the ${opts.maxSlices}-slice safety limit.`;
+      totalHeight = Math.min(totalHeight, scrollY + viewport);
       break;
     }
     y += step;
@@ -81,19 +82,23 @@ export function maybeExtendPlan(
 ): CapturePlan {
   if (plan.truncated) return plan;
   if (measuredHeightCss <= plan.totalHeightCss + 1) return plan;
-  return planCapture(
-    {
-      docHeight: measuredHeightCss,
-      viewportHeight: plan.viewportHeightCss,
-      viewportWidth: plan.totalWidthCss,
-      docWidth: plan.totalWidthCss,
-      devicePixelRatio: 1,
-      zoom: 1,
-      originalScrollX: 0,
-      originalScrollY: 0,
-      usesScrollContainer: false,
-      fixedCount: 0,
-    },
-    opts,
-  );
+  const totalHeight = Math.min(Math.round(measuredHeightCss), opts.maxPageHeightPx);
+  const slices = [...plan.slices];
+  const maxScroll = Math.max(0, totalHeight - plan.viewportHeightCss);
+  let lastY = slices[slices.length - 1].scrollY;
+  while (lastY < maxScroll && slices.length < opts.maxSlices) {
+    lastY = Math.min(lastY + plan.stepCss, maxScroll);
+    slices.push({ index: slices.length, scrollY: lastY, sliceHeightCss: plan.viewportHeightCss });
+  }
+  const coveredHeight = lastY + plan.viewportHeightCss;
+  const sliceLimit = coveredHeight < totalHeight;
+  const heightLimit = measuredHeightCss > opts.maxPageHeightPx;
+  return {
+    ...plan,
+    slices,
+    totalHeightCss: Math.min(totalHeight, coveredHeight),
+    truncated: sliceLimit || heightLimit,
+    truncationReason: sliceLimit ? `Reached the ${opts.maxSlices}-slice safety limit.`
+      : heightLimit ? `Page height ${measuredHeightCss}px exceeds the ${opts.maxPageHeightPx}px limit.` : undefined,
+  };
 }

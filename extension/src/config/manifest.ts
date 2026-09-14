@@ -13,7 +13,8 @@ import {
  * Permission strategy (spec §6): only `activeTab`, `scripting`, and `storage`
  * are required. `downloads` is optional and requested at runtime when the user
  * enables auto-download or a Downloads subfolder. No host_permissions, no
- * static content scripts, no `tabs`, no `<all_urls>`.
+ * static content scripts or `tabs`. HTTP(S) host access is optional and requested
+ * only for embedded content that cannot be accessed with activeTab.
  */
 
 export interface ManifestReport {
@@ -22,6 +23,7 @@ export interface ManifestReport {
   permissions: string[];
   optionalPermissions: string[];
   hostPermissions: string[];
+  optionalHostPermissions: string[];
   rationale: Record<string, string>;
 }
 
@@ -49,6 +51,8 @@ const PERMISSION_RATIONALE: Record<string, string> = {
   storage: 'Save local preferences and transient capture metadata. Local only; never synced or transmitted.',
   offscreen:
     'Chromium only: composite captured slices with canvas access off the service worker, which cannot use the DOM and may be terminated.',
+  optional_host_permissions:
+    'Optional HTTP(S) site access, requested only after detecting inaccessible embedded content. No install-time host access.',
   downloads:
     'Optional. Requested at runtime only when the user enables auto-download or a Downloads subfolder. Manual export uses a user-gesture download and needs no permission.',
 };
@@ -69,6 +73,7 @@ export function buildManifest(target: BuildTarget = 'chrome'): Record<string, un
     icons: ICONS,
     permissions,
     optional_permissions: optionalPermissions,
+    optional_host_permissions: ['http://*/*', 'https://*/*'],
     action: {
       default_title: '__MSG_actionTitle__',
       default_icon: ICONS,
@@ -120,6 +125,7 @@ export function manifestReport(target: BuildTarget = 'chrome'): ManifestReport {
     permissions: m.permissions,
     optionalPermissions: m.optional_permissions,
     hostPermissions: [],
+    optionalHostPermissions: m.optional_host_permissions,
     rationale: PERMISSION_RATIONALE,
   };
 }

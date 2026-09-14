@@ -65,8 +65,8 @@ export async function createTab(url: string): Promise<chrome.tabs.Tab> {
 
 /* ----------------------------- scripting helper ---------------------------- */
 
-export async function injectFile(tabId: number, file: string): Promise<void> {
-  await root.scripting.executeScript({ target: { tabId }, files: [file] });
+export async function injectFile(tabId: number, file: string, frameId = 0, documentId?: string): Promise<void> {
+  await root.scripting.executeScript({ target: documentId ? { tabId, documentIds: [documentId] } : { tabId, frameIds: [frameId] }, files: [file] });
 }
 
 /* ------------------------------ storage.local ------------------------------ */

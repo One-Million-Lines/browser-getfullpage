@@ -112,6 +112,13 @@
         </select>
         <button id="btnAnnotateUndo" type="button" title="Undo (Ctrl+Z)" disabled>↩</button>
         <button id="btnAnnotateRedo" type="button" title="Redo" disabled>↪</button>
+        <label class="timestamp-control" for="timestampPosition">Date &amp; time
+          <select id="timestampPosition" title="Add the screenshot’s capture date and time in a small band">
+            <option value="none">Don't add</option>
+            <option value="top">Add to top</option>
+            <option value="bottom">Add to bottom</option>
+          </select>
+        </label>
         <button id="btnAnnotateClear" type="button" title="Remove every annotation you have drawn">Clear</button>
         <button id="btnAnnotateApply" type="button" title="Merge annotations into the image permanently (required before crop/rotate)">Apply</button>
         <button id="btnAnnotateClose" type="button" title="Close annotation toolbar — annotations are included automatically on export">Close</button>
@@ -133,6 +140,8 @@
     </div>
 
     <main id="stage" class="stage" tabindex="0" aria-label="Captured image" data-i18n-aria-label="capturedImageAria">
+      <div id="imageFrame" class="image-frame">
+      <div id="timestampTop" class="timestamp-band" hidden></div>
       <div id="canvasWrap" class="canvas-wrap">
         <img id="image" alt="Captured full page" data-i18n-alt="capturedImageAlt" />
         <div id="cropLayer" class="crop-layer" hidden>
@@ -145,6 +154,8 @@
             <button id="cropCancel" type="button" data-i18n="cancelButton">Cancel</button>
           </div>
         </div>
+      </div>
+      <div id="timestampBottom" class="timestamp-band" hidden></div>
       </div>
     </main>
 

@@ -20,8 +20,8 @@ export const STABLE_CHECKS_REQUIRED = 3;
 export const MAX_INFINITE_SCROLL_EXPANSIONS = 20;
 
 /**
- * Extra settle wait (ms) inserted after the page grows due to infinite-scroll
- * content loading. Gives newly injected images time to decode before capture.
+ * Minimum settling time at the bottom of a full-page capture, allowing delayed
+ * infinite-scroll content to arrive before measuring and photographing it.
  */
 export const INFINITE_SCROLL_SETTLE_MS = 1500;
 
