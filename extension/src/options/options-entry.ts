@@ -253,6 +253,11 @@ async function init(): Promise<void> {
   settings = await loadSettings();
   render();
   wire();
+
+  // Display the extension version in the Settings footer.
+  const versionLabel = document.getElementById('versionLabel');
+  if (versionLabel) versionLabel.textContent = `v${RELEASE_VERSION}`;
+
   if (location.hash === '#feedback') setFeedbackOpen(true);
 }
 

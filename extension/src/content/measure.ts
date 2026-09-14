@@ -14,23 +14,56 @@ function isScrollable(el: Element): boolean {
  * Determine the primary scroll root. Prefer the document scrolling element; when
  * the document itself cannot scroll (app-style layouts with an inner scroll
  * container and body overflow:hidden), pick the largest scrollable descendant.
+ *
+ * Detection strategy (in order):
+ * 1. CSS check: overflow:hidden/clip on <html>/<body> makes window.scrollTo() a
+ *    no-op even when scrollHeight > clientHeight, so we skip window in that case.
+ * 2. Scroll probe: even with permissive overflow styles, some layouts (Angular/
+ *    React apps using fixed/absolute overlays) don't actually move window.scrollY.
+ *    We verify by attempting a 1-px scroll and reading the result back synchronously.
+ * 3. Element search: find the child element with the most scrollable extent whose
+ *    visible width covers at least 30% of the viewport.
  */
 export function detectScrollRoot(): ScrollRoot {
   const scrollingEl = (document.scrollingElement as HTMLElement) || document.documentElement;
-  const docCanScroll = scrollingEl.scrollHeight > scrollingEl.clientHeight + 4;
-  if (docCanScroll) return { kind: 'window', el: scrollingEl };
+  const docScrollExtent = scrollingEl.scrollHeight - scrollingEl.clientHeight;
 
-  // Search for the tallest scrollable container.
+  if (docScrollExtent > 4) {
+    // Fast CSS pre-check: obvious overflow block.
+    const htmlOvY = getComputedStyle(document.documentElement).overflowY;
+    const bodyOvY = document.body ? getComputedStyle(document.body).overflowY : 'auto';
+    const cssBlocked =
+      htmlOvY === 'hidden' || htmlOvY === 'clip' ||
+      bodyOvY === 'hidden' || bodyOvY === 'clip';
+
+    if (!cssBlocked) {
+      // Probe: browsers update scrollY synchronously after scrollTo(), so this
+      // definitively confirms whether the viewport actually scrolls.
+      const origY = window.scrollY;
+      // Probe up from non-zero positions so we don't overshoot maxScroll.
+      const probeY = origY > 0 ? origY - 1 : origY + 1;
+      window.scrollTo(0, probeY);
+      const probeOk = window.scrollY !== origY;
+      window.scrollTo(0, origY);
+      if (probeOk) return { kind: 'window', el: scrollingEl };
+    }
+  }
+
+  // Search for the child element with the greatest scroll extent. Ranked by
+  // scrollHeight - clientHeight (scroll depth) so the primary content area is
+  // preferred over small sidebars. Width ≥ 30% viewport filters out narrow panels.
   let best: HTMLElement | null = null;
-  let bestArea = 0;
+  let bestExtent = 0;
   const all = document.body ? document.body.querySelectorAll<HTMLElement>('*') : [];
   for (const el of all) {
     if (!isScrollable(el)) continue;
+    const extent = el.scrollHeight - el.clientHeight;
+    if (extent <= 4) continue;
     const rect = el.getBoundingClientRect();
-    const area = rect.width * rect.height;
-    if (area > bestArea && rect.width > window.innerWidth * 0.5) {
+    if (rect.width < window.innerWidth * 0.3) continue;
+    if (extent > bestExtent) {
       best = el;
-      bestArea = area;
+      bestExtent = extent;
     }
   }
   if (best) return { kind: 'element', el: best };

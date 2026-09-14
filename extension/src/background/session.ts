@@ -5,6 +5,7 @@ import { maybeExtendPlan, planCapture, type PlanOptions } from '@/capture/plan';
 import { captureVisible } from './capture-visible';
 import { PortRpc } from './port-rpc';
 import { CaptureError, isCaptureError } from '@/shared/errors';
+import { INFINITE_SCROLL_SETTLE_MS, MAX_INFINITE_SCROLL_EXPANSIONS } from '@/shared/constants';
 import type {
   BeforeShotArgs,
   ProgressArgs,
@@ -123,6 +124,7 @@ export class CaptureSession {
       /* ---------------------------- capturing ---------------------------- */
       this.setState('capturing');
       let firstDims: { w: number; h: number } | null = null;
+      let expansionCount = 0;
 
       for (let i = 0; i < this.plan.slices.length; i++) {
         this.throwIfCancelled();
@@ -136,7 +138,29 @@ export class CaptureSession {
 
         // Extend for lazy growth only near the end and within safety limits.
         if (i === this.plan.slices.length - 1 && planOpts.mode !== 'viewport') {
-          this.plan = maybeExtendPlan(this.plan, scrolled.docHeight, planOpts);
+          const prevPlan: CapturePlan = this.plan!;
+          const extended = maybeExtendPlan(this.plan, scrolled.docHeight, planOpts);
+          const didGrow = extended !== prevPlan;
+
+          if (didGrow) {
+            expansionCount++;
+            if (expansionCount >= MAX_INFINITE_SCROLL_EXPANSIONS) {
+              // Force truncation so the loop terminates and doesn't capture forever.
+              this.plan = {
+                ...extended,
+                truncated: true,
+                truncationReason: `Stopped after ${MAX_INFINITE_SCROLL_EXPANSIONS} infinite-scroll expansions.`,
+              };
+            } else {
+              this.plan = extended;
+              // New content was injected — wait for images to finish loading
+              // before capturing the newly visible rows.
+              await new Promise<void>((resolve) => setTimeout(resolve, INFINITE_SCROLL_SETTLE_MS));
+              this.throwIfCancelled();
+            }
+          } else {
+            this.plan = extended;
+          }
         }
 
         await this.rpc.request('beforeShot', {

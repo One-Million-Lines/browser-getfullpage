@@ -12,6 +12,19 @@ export const STABILISE_POLL_MS = 32;
 /** Number of consecutive stable dimension checks before we stop expanding. */
 export const STABLE_CHECKS_REQUIRED = 3;
 
+/**
+ * Maximum number of plan extensions caused by infinite-scroll page growth.
+ * After this many expansions the plan is forcibly marked truncated so the
+ * capture loop terminates instead of running forever.
+ */
+export const MAX_INFINITE_SCROLL_EXPANSIONS = 20;
+
+/**
+ * Extra settle wait (ms) inserted after the page grows due to infinite-scroll
+ * content loading. Gives newly injected images time to decode before capture.
+ */
+export const INFINITE_SCROLL_SETTLE_MS = 1500;
+
 /** Bounded wait for fonts/images currently loading before the first capture. */
 export const INITIAL_LOAD_WAIT_MS = 700;
 

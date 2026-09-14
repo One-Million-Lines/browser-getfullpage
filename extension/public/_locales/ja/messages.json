@@ -246,13 +246,13 @@
     "message": "キャプチャ操作"
   },
   "downloadPng": {
-    "message": "PNG をダウンロード"
+    "message": "PNG"
   },
   "downloadJpeg": {
-    "message": "JPEG をダウンロード"
+    "message": "JPEG"
   },
   "exportPdf": {
-    "message": "PDF を書き出し"
+    "message": "PDF"
   },
   "copyButton": {
     "message": "コピー"
@@ -412,5 +412,9 @@
   },
   "errorInternal": {
     "message": "キャプチャ中に問題が発生しました。もう一度お試しください。"
+  },
+  "zoomButton": {
+    "message": "ズーム",
+    "description": "Localized extension UI text."
   }
 }

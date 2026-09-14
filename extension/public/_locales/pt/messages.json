@@ -246,13 +246,13 @@
     "message": "Ações de captura"
   },
   "downloadPng": {
-    "message": "Baixar PNG"
+    "message": "PNG"
   },
   "downloadJpeg": {
-    "message": "Baixar JPEG"
+    "message": "JPEG"
   },
   "exportPdf": {
-    "message": "Exportar PDF"
+    "message": "PDF"
   },
   "copyButton": {
     "message": "Copiar"
@@ -412,5 +412,9 @@
   },
   "errorInternal": {
     "message": "Algo deu errado durante a captura. Tente novamente."
+  },
+  "zoomButton": {
+    "message": "Zoom",
+    "description": "Localized extension UI text."
   }
 }

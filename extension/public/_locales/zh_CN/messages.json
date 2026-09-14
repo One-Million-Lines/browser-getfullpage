@@ -246,13 +246,13 @@
     "message": "捕获操作"
   },
   "downloadPng": {
-    "message": "下载 PNG"
+    "message": "PNG"
   },
   "downloadJpeg": {
-    "message": "下载 JPEG"
+    "message": "JPEG"
   },
   "exportPdf": {
-    "message": "导出 PDF"
+    "message": "PDF"
   },
   "copyButton": {
     "message": "复制"
@@ -412,5 +412,9 @@
   },
   "errorInternal": {
     "message": "捕获过程中出现问题。请重试。"
+  },
+  "zoomButton": {
+    "message": "缩放",
+    "description": "Localized extension UI text."
   }
 }

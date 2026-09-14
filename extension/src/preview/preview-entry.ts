@@ -531,6 +531,16 @@ function wireToolbar(): void {
   $<HTMLButtonElement>('zoomIn').onclick = () => zoomStep(1.25);
   $<HTMLButtonElement>('zoomOut').onclick = () => zoomStep(0.8);
   $<HTMLButtonElement>('zoom100').onclick = () => setZoom(1);
+
+  // Zoom toggle: show/hide the zoombar on demand so it doesn't clutter the
+  // toolbar by default when the preview first opens.
+  const zoombar = $('zoombar');
+  const btnZoomToggle = $<HTMLButtonElement>('btnZoomToggle');
+  btnZoomToggle.onclick = () => {
+    const visible = !zoombar.hidden;
+    zoombar.hidden = visible;
+    btnZoomToggle.setAttribute('aria-pressed', String(!visible));
+  };
   $<HTMLButtonElement>('cropApply').onclick = () => void applyCrop();
   $<HTMLButtonElement>('cropCancel').onclick = () => toggleCrop();
 

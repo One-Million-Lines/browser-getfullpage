@@ -1,6 +1,6 @@
 /** Product identity and release metadata. Manifests are generated, not hand-edited. */
 
-export const RELEASE_VERSION = '2.2.2';
+export const RELEASE_VERSION = '2.2.7';
 
 /** Baseline that reliably supports MV3 service workers + offscreen documents. */
 export const MINIMUM_CHROME_VERSION = '116';

@@ -43,4 +43,7 @@ export function localizeDocument(root: ParentNode = document): void {
     const img = el as HTMLImageElement;
     img.alt = t(el.dataset.i18nAlt ?? '', undefined, img.alt);
   });
+  root.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => {
+    el.title = t(el.dataset.i18nTitle ?? '', undefined, el.title);
+  });
 }

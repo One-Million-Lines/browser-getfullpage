@@ -328,15 +328,15 @@
     "description": "Localized extension UI text."
   },
   "downloadPng": {
-    "message": "Download PNG",
+    "message": "PNG",
     "description": "Localized extension UI text."
   },
   "downloadJpeg": {
-    "message": "Download JPEG",
+    "message": "JPEG",
     "description": "Localized extension UI text."
   },
   "exportPdf": {
-    "message": "Export PDF",
+    "message": "PDF",
     "description": "Localized extension UI text."
   },
   "copyButton": {
@@ -553,6 +553,10 @@
   },
   "errorInternal": {
     "message": "Something went wrong during capture. Please retry.",
+    "description": "Localized extension UI text."
+  },
+  "zoomButton": {
+    "message": "Zoom",
     "description": "Localized extension UI text."
   }
 }

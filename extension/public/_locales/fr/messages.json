@@ -246,13 +246,13 @@
     "message": "Actions de capture"
   },
   "downloadPng": {
-    "message": "Télécharger PNG"
+    "message": "PNG"
   },
   "downloadJpeg": {
-    "message": "Télécharger JPEG"
+    "message": "JPEG"
   },
   "exportPdf": {
-    "message": "Exporter en PDF"
+    "message": "PDF"
   },
   "copyButton": {
     "message": "Copier"
@@ -412,5 +412,9 @@
   },
   "errorInternal": {
     "message": "Un problème est survenu pendant la capture. Veuillez réessayer."
+  },
+  "zoomButton": {
+    "message": "Zoom",
+    "description": "Localized extension UI text."
   }
 }
