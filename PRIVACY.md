@@ -1,6 +1,6 @@
 # Privacy Policy — GetFullPage
 
-_Last updated: 15 August 2026_
+_Last updated: 14 September 2026_
 
 GetFullPage is designed so that **your screenshots and the pages you capture never leave your
 device**. This is a hard architectural guarantee, not just a promise.
@@ -23,16 +23,18 @@ device**. This is a hard architectural guarantee, not just a promise.
 
 ## What GetFullPage never does
 
-- **No network requests.** There is no `fetch`, `XMLHttpRequest`, WebSocket, or beacon in production
-  code. Nothing is uploaded, and no remote code is loaded (the extension’s Content Security Policy
-  forbids remote scripts).
+- **No screenshot uploads.** Capturing and editing happen locally. If you explicitly submit
+  feedback, the feedback text, category, extension version, and timestamp are sent to our feedback
+  service. Screenshots are not attached. No remote code is loaded.
 - **No accounts, no cloud, no sync, no share links.**
 - **No analytics, telemetry, crash reporting, or advertising.**
 - **No reading of page content.** GetFullPage inspects only the layout/style/geometry it needs to
   scroll and capture (dimensions, scroll position, and which elements are fixed/sticky). It does not
   read form values, cookies, local storage, DOM text, or network traffic.
-- **No broad host access.** It does not request `<all_urls>`, `tabs`, `history`, `webRequest`,
-  `cookies`, or persistent host permissions.
+- **No host access at installation.** Embedded content may need optional site access during a
+  capture. We explain and request it only when needed. Chrome retains accepted site permissions
+  until you revoke them in GetFullPage Settings or browser settings. No `debugger`, `tabs`,
+  `history`, `webRequest`, or `cookies` permissions are requested.
 
 ## Permissions
 
@@ -43,7 +45,8 @@ device**. This is a hard architectural guarantee, not just a promise.
 | `storage` | Yes | Save local settings and transient capture metadata. Local only. |
 | `offscreen` | Chromium only | Composite the image with canvas access off the service worker. |
 | `downloads` | Optional | Requested at runtime **only** if you enable auto‑download or a Downloads subfolder. Manual export uses a normal in‑page download and needs no permission. |
-| `debugger` | Optional (Chromium) | Requested at runtime **only** if you enable “capture as mobile”. Used solely to emulate a mobile viewport/user‑agent locally during capture, then detached. Never used to read page data. |
+
+| HTTP(S) site access | Optional | Requested only for inaccessible embedded pages during capture. Limited to the detected site when available; opaque addresses can require broader optional access. Revocable in Settings. |
 
 ## Data retention & deletion
 
@@ -53,5 +56,4 @@ device**. This is a hard architectural guarantee, not just a promise.
 
 ## Contact
 
-GetFullPage is developed by One Million Lines (https://onemillionlines.com). Because the extension has
-no backend, there is nothing for us to collect, see, or delete on your behalf.
+GetFullPage is developed by One Million Lines (https://onemillionlines.com). Screenshot processing has no backend. Any feedback you choose to send is handled separately from your local captures.

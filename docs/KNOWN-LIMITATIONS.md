@@ -1,7 +1,7 @@
 # Known limitations
 
 GetFullPage prioritises capture correctness, guaranteed cleanup, memory safety, privacy, and minimal
-permissions. The following are known, intentional limitations for v1.
+permissions. The following are known, limitations for the current release.
 
 ## Capture
 
@@ -11,10 +11,14 @@ permissions. The following are known, intentional limitations for v1.
 - **Infinite scroll is bounded.** Pages that keep growing are captured up to the configured maximum
   height / slice count and the result is clearly **labelled as truncated**. GetFullPage never loops
   indefinitely.
-- **Cross‑origin iframes / DRM / protected surfaces.** Regions the browser blanks or refuses to
-  capture (cross‑origin iframes it protects, DRM video, WebGL/canvas under certain policies) are
-  captured as the browser renders them to the visible tab — GetFullPage cannot reveal what the
-  browser hides.
+- **Primary iframe capture.** Full-page capture follows a large, visible primary iframe on a
+  non-scrolling host page. The result contains the embedded page, without the surrounding host UI.
+  It supports up to eight frame levels. Small embeds, offscreen or clipped frames, rotated frames,
+  and multiple independently scrolling panes are not combined into one expanded host-page image.
+  In those cases, open the embedded content in its own tab where possible.
+- **Restricted frames / DRM / protected surfaces.** Optional site access cannot override Chrome's
+  restrictions on protected documents, DRM video, or inaccessible sandboxed content. If a frame
+  remains inaccessible after permission is granted, use Visible area or open it separately.
 - **Restricted pages.** Browser system pages (`chrome://`, `edge://`, `about:`), extension pages,
   view‑source, and the browser stores cannot be injected into and fail with a friendly message.
 - **`file://` pages** require the browser’s “Allow access to file URLs” to be enabled for the
@@ -33,24 +37,12 @@ permissions. The following are known, intentional limitations for v1.
 
 ## Editor (P1)
 
-- The annotation editor (arrow, rectangle, ellipse, freehand, text, highlight, blur/pixelate,
-  numbered marker), undo/redo, and object selection are behind the **`enableEditor` feature flag** and
-  are not part of the P0 release surface. Crop and rotate are available now.
+- Annotation, crop, and rotate are included.
 - Local capture **history** is behind the `enableHistory` flag.
 
 ## Mobile capture
 
-- **Chromium only.** Mobile emulation uses the `debugger` (`Emulation`) protocol, which does not exist
-  on Firefox or Safari. The "capture as mobile" toggle is disabled there.
-- **Client‑side responsive layout is emulated, not server‑side.** GetFullPage overrides the viewport
-  width, device‑pixel‑ratio, touch, and user‑agent, so CSS media queries and viewport‑based layout
-  switch to mobile. It does **not** reload the page, so sites that serve entirely different HTML based
-  on the request user‑agent (server‑side UA sniffing) may still return their desktop document. Not
-  reloading is a deliberate choice so your tab is restored exactly after capture.
-- **Close DevTools first.** Only one debugger client can attach to a tab, so mobile capture fails with
-  a friendly message if DevTools is open on the target page.
-- While attached, the browser shows an informational "GetFullPage started debugging this browser"
-  banner; the extension detaches as soon as the capture completes.
+- Device emulation is not included. The extension does not request or use `debugger` permission.
 
 ## Platform
 

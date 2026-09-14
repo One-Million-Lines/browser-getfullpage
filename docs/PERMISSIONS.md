@@ -22,20 +22,26 @@ machine‑readable version is emitted to `dist*/build-report.json` on every buil
 | Permission | When it is requested | Why |
 |---|---|---|
 | `downloads` | Only when the user enables **auto‑download** or sets a **Downloads subfolder** in Settings. | Needed to write to a chosen subfolder / save without opening the preview. Manual export from the preview uses a normal user‑gesture download and needs no permission. |
-| `debugger` (Chromium only) | Only when the user enables **“capture as mobile”** in Settings or clicks **Capture as mobile** in the preview. | Emulate a mobile viewport, device‑pixel‑ratio, touch, and user‑agent **locally** during capture using the `Emulation` domain, then detach. Not declared on Firefox/Safari. |
+
+| HTTP(S) site access | Only after detecting inaccessible primary iframe content and the user clicks Allow. | Scroll the embedded page and capture its complete content. Revocable in Settings. |
 
 ## Explicitly NOT requested
 
-`tabs`, `<all_urls>` / host permissions, `history`, `webRequest`, `cookies`, `identity`,
-`unlimitedStorage`, `nativeMessaging`, `clipboardWrite`, and any persistent host access.
+`debugger`, `tabs`, required host permissions, `history`, `webRequest`, `cookies`,
+`identity`, `unlimitedStorage`, `nativeMessaging`, and `clipboardWrite`.
 
 - Clipboard copy uses the modern async Clipboard API from a direct user gesture; if the platform
   rejects image writes, the UI falls back to downloading a PNG. No clipboard permission is declared.
 - The active tab’s URL/title is obtained during the user gesture via `activeTab` — the `tabs`
   permission is not needed for this.
-- The optional `debugger` permission (mobile capture) is not in the required set, is requested only
-  when the user opts in, is used solely for local `Emulation` device metrics during a capture, and is
-  detached immediately afterward. It is never used to read page data.
+- Optional HTTP(S) host patterns are declared in `optional_host_permissions`; declaration does
+  not grant access or add an installation prompt. When the primary iframe cannot be reached,
+  an extension dialog explains the request. Its Allow button calls `permissions.request()` directly
+  from the user gesture, requesting only the iframe's host when its URL is available.
+- Opaque frame addresses may require optional HTTP(S) access. Declining captures the visible area.
+  Granted access is retained by Chrome and can be removed under **Embedded page access** in Settings.
+- Same-origin frames that are already accessible require no extra permission. Scripts are injected
+  only during an explicit capture; frame discovery reads geometry and exchanges random frame tokens.
 
 ## Content Security Policy
 

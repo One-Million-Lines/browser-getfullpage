@@ -24,11 +24,13 @@ in production code.
 - **Export**: PNG (lossless), JPEG (quality control), and **paginated PDF** with smart page breaks,
   paper/orientation/margins, and an optional footer.
 - **Copy to clipboard** where the platform supports image writes, with an automatic download fallback.
-- **Capture as mobile**: emulate a phone (viewport width, device‑pixel‑ratio, touch, and mobile
-  user‑agent) so responsive sites render their mobile layout — as a default setting **and** a one‑click
-  toggle in the preview. Chromium‑based browsers; uses the optional `debugger` permission on demand.
-- **Minimal permissions**: only `activeTab`, `scripting`, and `storage`. `downloads` and `debugger`
-  are optional and requested at runtime only if you enable auto‑download or mobile capture.
+- **Embedded page capture**: detects the primary iframe in app-style pages, scrolls its content,
+  and stitches a screenshot of the complete embedded page. Includes about:blank, srcdoc, nested,
+  and cross-origin frames. Inaccessible frames request optional site access only when needed.
+- **Minimal permissions**: `activeTab`, `scripting`, `storage`, plus `offscreen` on Chromium.
+  Downloads and iframe site access are optional. No debugger permission or install-time host access.
+- **Welcome page**: local getting-started guide on first installation, with pinning instructions,
+  privacy information, open-source links, and the included annotation tools.
 - **One codebase → Chrome/Edge/Brave/Opera/Vivaldi/Arc, Firefox, and Safari (macOS)**.
 
 See [`docs/`](docs/) for per‑browser guides, ADRs, the permission audit, known limitations, and the
@@ -40,7 +42,7 @@ acceptance report.
 
 ```text
 extension/   Chrome/Firefox extension source
-website/     Marketing website for getfullpage.com
+website/     Marketing website for getfullpage.net
 docs/        Product, architecture, and browser-specific documentation
 ```
 
