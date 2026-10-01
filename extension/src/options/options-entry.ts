@@ -103,6 +103,8 @@ async function persist(): Promise<void> {
   flashSaved();
 }
 
+let _feedbackPageUrl: string | undefined;
+
 function setFeedbackOpen(open: boolean): void {
   controls.feedbackModal.hidden = !open;
   if (!open) return;
@@ -146,6 +148,7 @@ async function submitFeedback(event: SubmitEvent): Promise<void> {
         description,
         honeypot: controls.feedbackHoneypot.value,
         timestamp: new Date().toISOString(),
+        page_url: _feedbackPageUrl ?? null,
       }),
     });
     if (!response.ok) throw new Error('Request failed');
@@ -272,7 +275,11 @@ async function init(): Promise<void> {
   const versionLabel = document.getElementById('versionLabel');
   if (versionLabel) versionLabel.textContent = `v${RELEASE_VERSION}`;
 
-  if (location.hash === '#feedback') setFeedbackOpen(true);
+  if (location.hash === '#feedback' || location.hash.startsWith('#feedback&')) {
+    const m = location.hash.match(/[?&]pageUrl=([^&]+)/);
+    _feedbackPageUrl = m ? decodeURIComponent(m[1]) : undefined;
+    setFeedbackOpen(true);
+  }
 }
 
 void init();

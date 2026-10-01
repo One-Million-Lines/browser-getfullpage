@@ -42,7 +42,7 @@ async function setState(state: ReviewState): Promise<void> {
 }
 
 /** POST a rating (and optional comment) to the shared feedback endpoint. */
-async function submitRating(stars: number, comment: string): Promise<void> {
+async function submitRating(stars: number, comment: string, pageUrl?: string): Promise<void> {
   await fetch(REVIEW.feedbackEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -53,6 +53,7 @@ async function submitRating(stars: number, comment: string): Promise<void> {
       stars,
       description: comment,
       timestamp: new Date().toISOString(),
+      page_url: pageUrl ?? null,
     }),
   });
 }
@@ -63,13 +64,13 @@ const WIDGET_ID = 'gfp-review-widget';
  * Mount the review widget into the current document if the usage threshold has
  * been reached. Safe to call on every preview load; it no-ops otherwise.
  */
-export async function maybeMountReviewWidget(): Promise<void> {
+export async function maybeMountReviewWidget(pageUrl?: string): Promise<void> {
   if (!(await shouldPromptForReview())) return;
   if (document.getElementById(WIDGET_ID)) return;
-  mountReviewWidget();
+  mountReviewWidget(pageUrl);
 }
 
-function mountReviewWidget(): void {
+function mountReviewWidget(pageUrl?: string): void {
   const host = document.createElement('div');
   host.id = WIDGET_ID;
   const shadow = host.attachShadow({ mode: 'open' });
@@ -133,7 +134,7 @@ function mountReviewWidget(): void {
 
   submitBtn.addEventListener('click', () => {
     submitBtn.disabled = true;
-    void submitRating(chosen, comment.value.trim())
+  void submitRating(chosen, comment.value.trim(), pageUrl)
       .catch(() => undefined)
       .finally(() => {
         void setState('done');

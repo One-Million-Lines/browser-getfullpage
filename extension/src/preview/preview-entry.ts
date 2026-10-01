@@ -6,7 +6,7 @@ import { clipboardImageSupported, copyImageToClipboard } from '@/platform/clipbo
 import { compositeCapture } from '@/capture/compositor';
 import { encodeImage, extForFormat } from '@/export/image';
 import { buildPdfFromMaster } from '@/export/pdf';
-import { addTimestampBand, formatCaptureTime, timestampBandMetrics, type TimestampPosition } from './timestamp-band';
+import { addTimestampBand, formatCaptureTime, timestampBandMetrics, timestampBandTotalHeight, type TimestampPosition } from './timestamp-band';
 import { cropImage, rotateImage, type CropRect } from './edit-image';
 import { DrawManager, applyBlurRegions, type DrawState, type DrawTool } from './draw-tools';
 import { CaptureError, toCaptureError } from '@/shared/errors';
@@ -40,6 +40,8 @@ const el = {
   cropLayer: $('cropLayer'),
   cropBox: $<HTMLDivElement>('cropBox'),
   timestampPosition: $<HTMLSelectElement>('timestampPosition'),
+  includeUrl: $<HTMLInputElement>('includeUrl'),
+  urlBandLabel: $('urlBandLabel'),
   timestampTop: $('timestampTop'),
   timestampBottom: $('timestampBottom'),
   annotateGroup: $('annotateGroup'),
@@ -72,6 +74,7 @@ interface PreviewState {
   settings: Settings;
   objectUrl: string;
   timestampPosition: TimestampPosition;
+  includeUrl: boolean;
 }
 
 let state: PreviewState | null = null;
@@ -162,18 +165,28 @@ function setZoom(z: number): void {
 
 function outputHeight(): number {
   if (!state) return 0;
-  return state.height + (state.timestampPosition === 'none' ? 0 : timestampBandMetrics(state.width).height);
+  if (state.timestampPosition === 'none') return state.height;
+  const url = state.includeUrl ? state.meta.url : undefined;
+  return state.height + timestampBandTotalHeight(state.width, url);
 }
 
 function renderTimestamp(): void {
   if (!state) return;
   const metrics = timestampBandMetrics(state.width);
-  const text = formatCaptureTime(state.meta.capturedAt);
+  const dateText = formatCaptureTime(state.meta.capturedAt);
+
   for (const [band, position] of [[el.timestampTop, 'top'], [el.timestampBottom, 'bottom']] as const) {
     band.hidden = state.timestampPosition !== position;
-    band.textContent = text;
+    if (state.includeUrl) {
+      const escapedDate = dateText.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const escapedUrl = state.meta.url.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      band.innerHTML = `<span class="ts-date">${escapedDate}</span><span class="ts-url">${escapedUrl}</span>`;
+    } else {
+      band.innerHTML = `<span class="ts-date">${dateText.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`;
+    }
     band.style.width = `${Math.round(state.width * state.zoom)}px`;
-    band.style.height = `${metrics.height * state.zoom}px`;
+    band.style.minHeight = `${metrics.height * state.zoom}px`;
+    band.style.height = '';
     band.style.fontSize = `${metrics.fontSize * state.zoom}px`;
     band.style.paddingInline = `${metrics.padding * state.zoom}px`;
   }
@@ -241,7 +254,8 @@ async function blobWithAnnotations(): Promise<Blob> {
     blob = (await drawManager.flatten(withBlur)).blob;
   }
   if (state.timestampPosition !== 'none') {
-    blob = (await addTimestampBand(blob, formatCaptureTime(state.meta.capturedAt), state.timestampPosition)).blob;
+    const url = state.includeUrl ? state.meta.url : undefined;
+    blob = (await addTimestampBand(blob, formatCaptureTime(state.meta.capturedAt), state.timestampPosition, url)).blob;
   }
   return blob;
 }
@@ -455,7 +469,10 @@ function resetEdits(): void {
   destroyDrawManager();
   state.dirty = false;
   state.timestampPosition = 'none';
+  state.includeUrl = false;
   el.timestampPosition.value = 'none';
+  el.includeUrl.checked = false;
+  el.urlBandLabel.hidden = true;
   setImage(state.original, state.meta.widthPx, state.meta.heightPx);
   $<HTMLButtonElement>('btnReset').hidden = true;
 }
@@ -551,6 +568,20 @@ function wireToolbar(): void {
     state.timestampPosition = el.timestampPosition.value as TimestampPosition;
     state.dirty = true;
     $<HTMLButtonElement>('btnReset').hidden = false;
+    // Show "Include URL" checkbox only when a timestamp position is selected
+    el.urlBandLabel.hidden = state.timestampPosition === 'none';
+    if (state.timestampPosition === 'none') {
+      state.includeUrl = false;
+      el.includeUrl.checked = false;
+    }
+    renderTimestamp();
+    renderMeta();
+  };
+  el.includeUrl.onchange = () => {
+    if (!state) return;
+    state.includeUrl = el.includeUrl.checked;
+    state.dirty = state.timestampPosition !== 'none';
+    if (state.dirty) $<HTMLButtonElement>('btnReset').hidden = false;
     renderTimestamp();
     renderMeta();
   };
@@ -561,7 +592,9 @@ function wireToolbar(): void {
     }
   };
   $<HTMLButtonElement>('btnFeedback').onclick = () => {
-    void ext.tabs.create({ url: ext.runtime.getURL('options/options.html#feedback') });
+    const base = ext.runtime.getURL('options/options.html');
+    const pageUrl = state?.meta.url ? `&pageUrl=${encodeURIComponent(state.meta.url)}` : '';
+    void ext.tabs.create({ url: `${base}#feedback${pageUrl}` });
   };
   $<HTMLButtonElement>('btnSettings').onclick = () => {
     if (ext.runtime.openOptionsPage) ext.runtime.openOptionsPage();
@@ -654,8 +687,13 @@ function wireToolbar(): void {
   el.btnAnnotateRedo.onclick = () => drawManager?.redo();
   el.btnAnnotateClear.onclick = () => {
     drawManager?.clearAll();
-    if (state) state.timestampPosition = 'none';
+    if (state) {
+      state.timestampPosition = 'none';
+      state.includeUrl = false;
+    }
     el.timestampPosition.value = 'none';
+    el.includeUrl.checked = false;
+    el.urlBandLabel.hidden = true;
     renderTimestamp();
     renderMeta();
   };
@@ -746,6 +784,7 @@ async function loadCapture(captureId: string): Promise<void> {
     settings,
     objectUrl: '',
     timestampPosition: 'none',
+    includeUrl: false,
   };
 
   setImage(result.blob, result.meta.widthPx, result.meta.heightPx);
@@ -753,7 +792,7 @@ async function loadCapture(captureId: string): Promise<void> {
   requestAnimationFrame(() => fitWidth());
 
   // Offer a review once the user has captured enough times (local-only gate).
-  void maybeMountReviewWidget().catch(() => undefined);
+  void maybeMountReviewWidget(result.meta.url).catch(() => undefined);
 }
 
 async function init(): Promise<void> {
