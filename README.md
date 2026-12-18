@@ -85,7 +85,7 @@ Requirements: **Node ≥ 20**.
 
 ```bash
 cd extension
-npm install          # install dev dependencies
+npm ci --include=dev          # install dev dependencies
 npm run build        # build the Chrome/Chromium package into dist/
 npm run dev          # rebuild on change (watch mode)
 

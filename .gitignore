@@ -27,3 +27,6 @@ coverage/
 stats.html
 
 _ops/
+
+# TypeScript build cache
+*.tsbuildinfo
